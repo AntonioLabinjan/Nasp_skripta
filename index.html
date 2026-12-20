@@ -1,0 +1,244 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Vizualizator stabala</title>
+<meta name="claude:search" content="Interaktivni vizualizator AVL, crveno-crnih, preslagujućih (splay) i B stabala za predmet Napredni algoritmi i strukture podataka. Umetanje, brisanje i traženje s korak-po-korak animacijom rotacija, dijeljenja i spajanja čvorova, uz kratku teoriju. Slično VisuAlgo ili USFCA vizualizaciji.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: tabs na vrhu, alatna traka, SVG platno s koracima, teorija ispod */
+:root{--bg:#f3f5f7;--surface:#fff;--ink:#17202a;--muted:#5d6b7a;--line:#d5dce3;--accent:#0b6e8a;--accent-ink:#fff;--hl:#e08a00;--rb-red:#c8372d;--rb-black:#26303b;--node:#fff;--node-line:#3b4a59;
+--f-head:'Space Grotesk',system-ui,sans-serif;--f-body:'Inter',system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10161c;--surface:#18212a;--ink:#e6ecf1;--muted:#93a1ae;--line:#2c3945;--accent:#4cc2e0;--accent-ink:#06222b;--hl:#ffb43a;--rb-red:#e5584c;--rb-black:#0a0f14;--node:#1f2b36;--node-line:#8ea2b3;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10161c;--surface:#18212a;--ink:#e6ecf1;--muted:#93a1ae;--line:#2c3945;--accent:#4cc2e0;--accent-ink:#06222b;--hl:#ffb43a;--rb-red:#e5584c;--rb-black:#0a0f14;--node:#1f2b36;--node-line:#8ea2b3;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:14px/1.5 var(--f-body);padding-block:20px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{max-width:1000px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+h1{font:700 24px var(--f-head);margin:0}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab{font:500 14px var(--f-body);padding:8px 14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:6px;cursor:pointer}
+.tab[aria-selected=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input,select,button{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:7px 10px}
+input{flex:1 1 180px;min-width:0}
+button{cursor:pointer}button:hover:not(:disabled){border-color:var(--accent)}button:disabled{opacity:.4;cursor:default}
+button.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+:focus-visible{outline:2px solid var(--hl);outline-offset:2px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px}
+#wrap{overflow:auto;min-height:300px;padding:8px}
+#cv{display:block;margin:0 auto}
+.steps{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 12px;border-top:1px solid var(--line)}
+#msg{flex:1 1 240px;min-width:0;font-weight:500}
+#cnt{color:var(--muted);font-variant-numeric:tabular-nums}
+details{padding:12px 16px}summary{cursor:pointer;font:700 15px var(--f-head)}
+details ul{margin:8px 0 0;padding-left:20px}details li{margin:3px 0}
+.k{font:600 12px var(--f-body);color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+svg text{font-family:var(--f-body);fill:var(--ink)}
+.edge{stroke:var(--node-line);stroke-width:1.5;fill:none}
+</style>
+<main>
+<h1>Vizualizator stabala</h1>
+<div class="tabs" role="tablist" id="tabs"></div>
+<div class="bar">
+ <input id="inp" placeholder="Brojevi, npr. 10, 20, 30" aria-label="Vrijednosti" value="">
+ <button class="pri" id="bIns">Umetni</button><button id="bDel">Obriši</button><button id="bFind">Traži</button>
+ <button id="bRnd">Nasumično</button><button id="bEx">Primjer</button><button id="bClr">Očisti</button>
+</div>
+<div class="bar" id="opts">
+ <label>Prikaz <select id="mode"><option value="anim">Animacija</option><option value="step">Korak po korak</option><option value="end">Samo rezultat</option></select></label>
+ <span id="bopts" hidden>
+  <label>Stupanj m <select id="bm"><option>3</option><option selected>4</option><option>5</option><option>6</option></select></label>
+  <label>Dijeljenje parnog broja <select id="bmed"><option value="l">lijevi medijan</option><option value="r">desni medijan</option></select></label>
+ </span>
+</div>
+<div class="card"><div id="wrap"><svg id="cv" role="img" aria-label="Prikaz stabla"></svg></div>
+ <div class="steps"><button id="pv" aria-label="Prethodni korak">◀</button><button id="pl" aria-label="Pokreni">▶ Pokreni</button><button id="nx" aria-label="Sljedeći korak">▶|</button><button id="en" aria-label="Kraj">⏭</button><span id="cnt"></span><span id="msg"></span></div></div>
+<details class="card" open><summary id="thT">Teorija</summary><div id="th"></div></details>
+</main>
+<script>
+let uid=0;const $=s=>document.getElementById(s);
+const KIND={avl:'AVL',rb:'Crveno-crno',splay:'Preslagujuće',b:'B-stablo'};
+const mk=kind=>({kind,root:null,frames:[],idx:0,pos:null});
+const T={avl:mk('avl'),rb:mk('rb'),splay:mk('splay'),b:mk('b')};
+let cur=T.avl,curKey='avl',raf=0,timer=0;
+
+/* ---------- snimke ---------- */
+function cb(n,hl){if(!n)return null;const l=cb(n.l,hl),r=cb(n.r,hl);const h=1+Math.max(l?l.h:0,r?r.h:0);return{id:n.id,k:n.k,c:n.c,h,bf:(l?l.h:0)-(r?r.h:0),hl:hl.has(n),l,r}}
+function cbt(n,hl){return{id:n.id,keys:[...n.keys],hl:hl.has(n),ch:n.ch.map(c=>cbt(c,hl))}}
+function snap(t,msg,...hl){const s=new Set(hl.flat().filter(Boolean));t.frames.push({msg,tree:t.root?(t.kind==='b'?cbt(t.root,s):cb(t.root,s)):null})}
+
+/* ---------- AVL ---------- */
+const H=n=>n?n.h:0,upd=n=>n.h=1+Math.max(H(n.l),H(n.r)),BF=n=>H(n.l)-H(n.r);
+function attach(t,par,old,nw){if(!par)t.root=nw;else if(par.l===old)par.l=nw;else par.r=nw}
+function aR(t,n,par){const x=n.l;n.l=x.r;x.r=n;attach(t,par,n,x);upd(n);upd(x);return x}
+function aL(t,n,par){const x=n.r;n.r=x.l;x.l=n;attach(t,par,n,x);upd(n);upd(x);return x}
+function avlRetrace(t,path){
+ for(let i=path.length-1;i>=0;i--){const n=path[i],par=path[i-1]||null;upd(n);const b=BF(n);
+  if(Math.abs(b)>1){snap(t,`Čvor ${n.k} je neuravnotežen (BF = ${b})`,n);
+   if(b>1){if(BF(n.l)<0){const c=n.l;aL(t,c,n);snap(t,`LR slučaj: prvo lijeva rotacija oko ${c.k}`,c,n);}
+    const x=aR(t,n,par);snap(t,`Desna rotacija oko ${n.k}; ${x.k} je novi korijen podstabla`,x);}
+   else{if(BF(n.r)>0){const c=n.r;aR(t,c,n);snap(t,`RL slučaj: prvo desna rotacija oko ${c.k}`,c,n);}
+    const x=aL(t,n,par);snap(t,`Lijeva rotacija oko ${n.k}; ${x.k} je novi korijen podstabla`,x);}}}
+}
+function avlIns(t,k){snap(t,`Umetanje ${k}`);const path=[];let n=t.root;
+ while(n){path.push(n);if(k===n.k){snap(t,`${k} već postoji`,n);return}n=k<n.k?n.l:n.r}
+ const z={id:++uid,k,h:1};if(!path.length)t.root=z;else{const p=path[path.length-1];k<p.k?p.l=z:p.r=z}
+ snap(t,`${k} umetnut kao list (običan BST)`,z);avlRetrace(t,path)}
+function avlDel(t,k){snap(t,`Brisanje ${k}`);const path=[];let n=t.root;
+ while(n&&n.k!==k){path.push(n);n=k<n.k?n.l:n.r}
+ if(!n){snap(t,`${k} ne postoji`);return}
+ if(n.l&&n.r){path.push(n);let s=n.r;while(s.l){path.push(s);s=s.l}snap(t,`Dvoje djece: ključ ${k} se zamjenjuje sljedbenikom ${s.k}`,n,s);n.k=s.k;n=s}
+ const ch=n.l||n.r,par=path[path.length-1]||null;attach(t,par,n,ch);snap(t,`Čvor uklonjen, provjera BF prema korijenu`,par,ch);avlRetrace(t,path)}
+
+/* ---------- BST pretraga s koracima (AVL, RB) ---------- */
+function bstFind(t,k){snap(t,`Traženje ${k}`);let n=t.root;
+ while(n){if(k===n.k){snap(t,`${k} pronađen`,n);return n}snap(t,`${k} ${k<n.k?'<':'>'} ${n.k} → ${k<n.k?'lijevo':'desno'}`,n);n=k<n.k?n.l:n.r}
+ snap(t,`${k} nije u stablu`)}
+
+/* ---------- Crveno-crno ---------- */
+function rL(t,x){const y=x.r;x.r=y.l;if(y.l)y.l.p=x;y.p=x.p;if(!x.p)t.root=y;else if(x===x.p.l)x.p.l=y;else x.p.r=y;y.l=x;x.p=y}
+function rR(t,x){const y=x.l;x.l=y.r;if(y.r)y.r.p=x;y.p=x.p;if(!x.p)t.root=y;else if(x===x.p.l)x.p.l=y;else x.p.r=y;y.r=x;x.p=y}
+function rbIns(t,k){snap(t,`Umetanje ${k}`);let p=null,n=t.root;
+ while(n){p=n;if(k===n.k){snap(t,`${k} već postoji`,n);return}n=k<n.k?n.l:n.r}
+ let z={id:++uid,k,c:'R',p,l:null,r:null};if(!p)t.root=z;else k<p.k?p.l=z:p.r=z;
+ snap(t,`${k} umetnut kao crven čvor`,z);
+ while(z.p&&z.p.c==='R'){const pa=z.p,g=pa.p,lf=pa===g.l,u=lf?g.r:g.l;
+  if(u&&u.c==='R'){pa.c=u.c='B';g.c='R';snap(t,`Ujak je crven: roditelj i ujak → crno, djed ${g.k} → crveno; nastavljamo od djeda`,pa,u,g);z=g;continue}
+  if(lf){if(z===pa.r){z=pa;rL(t,z);snap(t,`Ujak crn, "trokut": lijeva rotacija oko ${z.k}`,z)}
+   const gg=z.p.p;z.p.c='B';gg.c='R';rR(t,gg);snap(t,`Ujak crn, "linija": desna rotacija oko ${gg.k} i zamjena boja`,z.p,gg)}
+  else{if(z===pa.l){z=pa;rR(t,z);snap(t,`Ujak crn, "trokut": desna rotacija oko ${z.k}`,z)}
+   const gg=z.p.p;z.p.c='B';gg.c='R';rL(t,gg);snap(t,`Ujak crn, "linija": lijeva rotacija oko ${gg.k} i zamjena boja`,z.p,gg)}}
+ if(t.root.c!=='B'){t.root.c='B';snap(t,'Korijen mora biti crn',t.root)}}
+function rbFix(t,x,p){
+ while(x!==t.root&&(!x||x.c==='B')){const lf=x===p.l,o=lf?'r':'l',i=lf?'l':'r';let w=p[o];
+  if(w.c==='R'){w.c='B';p.c='R';lf?rL(t,p):rR(t,p);snap(t,`Brat ${w.k} je crven: rotacija oko ${p.k} i zamjena boja`,w,p);w=p[o]}
+  const nr=w[i],fr=w[o];
+  if((!nr||nr.c==='B')&&(!fr||fr.c==='B')){w.c='R';snap(t,`Brat ${w.k} crn s crnom djecom: brat → crveno, problem ide prema gore`,w);x=p;p=x.p;continue}
+  if(!fr||fr.c==='B'){nr.c='B';w.c='R';lf?rR(t,w):rL(t,w);snap(t,`Bratovo bliže dijete crveno, dalje crno: rotacija oko ${w.k}`,w,nr);w=p[o]}
+  w.c=p.c;p.c='B';w[o].c='B';lf?rL(t,p):rR(t,p);snap(t,`Bratovo dalje dijete crveno: rotacija oko ${p.k}, boje se preslikavaju; gotovo`,w,p);x=t.root;break}
+ if(x&&x.c==='R'){x.c='B';snap(t,`Crveni čvor ${x.k} postaje crn`,x)}}
+function rbDel(t,k){snap(t,`Brisanje ${k}`);let z=t.root;while(z&&z.k!==k)z=k<z.k?z.l:z.r;
+ if(!z){snap(t,`${k} ne postoji`);return}
+ if(z.l&&z.r){let s=z.r;while(s.l)s=s.l;snap(t,`Dvoje djece: ključ ${k} se zamjenjuje sljedbenikom ${s.k}`,z,s);z.k=s.k;z=s}
+ const ch=z.l||z.r,par=z.p,black=z.c==='B';
+ if(!par)t.root=ch;else if(par.l===z)par.l=ch;else par.r=ch;if(ch)ch.p=par;
+ snap(t,`Čvor uklonjen (bio je ${black?'crn':'crven'})`,ch,par);
+ if(black){if(ch&&ch.c==='R'){ch.c='B';snap(t,'Crveno dijete preuzima mjesto i postaje crno',ch)}else if(par)rbFix(t,ch,par)}}
+
+/* ---------- Splay ---------- */
+function rotUp(t,x,p,gp){if(p.l===x){p.l=x.r;x.r=p}else{p.r=x.l;x.l=p}attach(t,gp,p,x)}
+function splay(t,path){const x=path[path.length-1];
+ while(path.length>1){const i=path.length-1,p=path[i-1],g=path[i-2]||null,gg=path[i-3]||null;
+  if(!g){const z=p.l===x;rotUp(t,x,p,null);snap(t,z?`Zig: desna rotacija oko ${p.k}`:`Zag: lijeva rotacija oko ${p.k}`,x);path=[x]}
+  else{if((g.l===p)===(p.l===x)){rotUp(t,p,g,gg);rotUp(t,x,p,gg);snap(t,`Zig-zig / zag-zag: rotacija oko djeda ${g.k}, pa oko roditelja ${p.k}`,x)}
+   else{rotUp(t,x,p,g);rotUp(t,x,g,gg);snap(t,`Zig-zag / zag-zig: dvije rotacije oko ${x.k} (prvo oko roditelja ${p.k}, zatim oko djeda ${g.k})`,x)}
+   path=path.slice(0,i-2);path.push(x)}}}
+function spIns(t,k){snap(t,`Umetanje ${k}`);const path=[];let n=t.root;
+ while(n){path.push(n);if(k===n.k){snap(t,`${k} već postoji, preslagujemo ga u korijen`,n);splay(t,path);return}n=k<n.k?n.l:n.r}
+ const z={id:++uid,k};if(!path.length)t.root=z;else{const p=path[path.length-1];k<p.k?p.l=z:p.r=z}
+ path.push(z);snap(t,`${k} umetnut kao u BST, slijedi preslagivanje`,z);splay(t,path);}
+function spFind(t,k){snap(t,`Traženje ${k}`);const path=[];let n=t.root,last=null;
+ while(n){path.push(n);last=n;if(k===n.k)break;n=k<n.k?n.l:n.r}
+ if(!last){snap(t,'Stablo je prazno');return}
+ snap(t,k===last.k?`${k} pronađen, preslagujemo ga u korijen`:`${k} ne postoji; preslagujemo zadnji posjećeni čvor ${last.k}`,last);splay(t,path)}
+function spDel(t,k){snap(t,`Brisanje ${k}`);const path=[];let n=t.root;
+ while(n&&n.k!==k){path.push(n);n=k<n.k?n.l:n.r}
+ if(!n){snap(t,`${k} ne postoji`);return}
+ if(n.l&&n.r){path.push(n);let s=n.r;while(s.l){path.push(s);s=s.l}snap(t,`Dvoje djece: zamjena sljedbenikom ${s.k}`,n,s);n.k=s.k;n=s}
+ attach(t,path[path.length-1]||null,n,n.l||n.r);
+ if(!path.length){snap(t,'Obrisan korijen, nema preslagivanja');return}
+ snap(t,`Čvor uklonjen; roditelj ${path[path.length-1].k} ide u korijen`,path[path.length-1]);splay(t,path)}
+
+/* ---------- B-stablo ---------- */
+const bMax=()=>+$('bm').value-1,bMin=()=>Math.ceil(+$('bm').value/2)-1;
+const kidx=(n,k)=>{let i=0;while(i<n.keys.length&&n.keys[i]<k)i++;return i};
+function bIns(t,k){snap(t,`Umetanje ${k}`);
+ if(!t.root)t.root={id:++uid,keys:[],ch:[]};
+ let n=t.root,i;const path=[];
+ for(;;){i=kidx(n,k);if(n.keys[i]===k){snap(t,`${k} već postoji`,n);return}if(!n.ch.length)break;path.push([n,i]);n=n.ch[i]}
+ n.keys.splice(i,0,k);snap(t,`${k} upisan u list`,n);
+ while(n.keys.length>bMax()){snap(t,`Čvor ima ${n.keys.length} ključeva (max ${bMax()}): dijelimo na medijanu`,n);
+  const L=n.keys.length,mid=$('bmed').value==='l'?(L-1)>>1:L>>1,sep=n.keys[mid];
+  const r={id:++uid,keys:n.keys.slice(mid+1),ch:n.ch.slice(mid+1)};n.keys=n.keys.slice(0,mid);n.ch=n.ch.slice(0,mid+1);
+  if(!path.length){t.root={id:++uid,keys:[sep],ch:[n,r]};snap(t,`Medijan ${sep} postaje novi korijen`,t.root);break}
+  const[p,pi]=path.pop();p.keys.splice(pi,0,sep);p.ch.splice(pi+1,0,r);snap(t,`Medijan ${sep} ide u roditelja`,p);n=p}}
+function bDel(t,k){snap(t,`Brisanje ${k}`);let n=t.root,i;const path=[];
+ while(n){i=kidx(n,k);if(n.keys[i]===k)break;if(!n.ch.length){n=null;break}path.push([n,i]);n=n.ch[i]}
+ if(!n){snap(t,`${k} ne postoji`);return}
+ snap(t,`${k} pronađen`,n);
+ if(n.ch.length){path.push([n,i]);let c=n.ch[i];while(c.ch.length){path.push([c,c.ch.length-1]);c=c.ch[c.ch.length-1]}
+  const pr=c.keys[c.keys.length-1];snap(t,`Unutarnji čvor: zamjena prethodnikom ${pr} iz lista`,n,c);n.keys[i]=pr;n=c;i=c.keys.length-1}
+ n.keys.splice(i,1);snap(t,'Ključ uklonjen iz lista',n);
+ while(path.length&&n.keys.length<bMin()){const[p,ci]=path.pop();const Lb=ci>0?p.ch[ci-1]:null,Rb=ci<p.ch.length-1?p.ch[ci+1]:null;
+  snap(t,`Čvor ima premalo ključeva (min ${bMin()})`,n);
+  if(Lb&&Lb.keys.length>bMin()){n.keys.unshift(p.keys[ci-1]);if(Lb.ch.length)n.ch.unshift(Lb.ch.pop());p.keys[ci-1]=Lb.keys.pop();snap(t,'Posudba od lijevog brata preko roditelja',n,Lb,p)}
+  else if(Rb&&Rb.keys.length>bMin()){n.keys.push(p.keys[ci]);if(Rb.ch.length)n.ch.push(Rb.ch.shift());p.keys[ci]=Rb.keys.shift();snap(t,'Posudba od desnog brata preko roditelja',n,Rb,p)}
+  else if(Lb){Lb.keys.push(p.keys[ci-1],...n.keys);Lb.ch.push(...n.ch);p.keys.splice(ci-1,1);p.ch.splice(ci,1);snap(t,'Spajanje s lijevim bratom i ključem roditelja',Lb,p)}
+  else{n.keys.push(p.keys[ci],...Rb.keys);n.ch.push(...Rb.ch);p.keys.splice(ci,1);p.ch.splice(ci+1,1);snap(t,'Spajanje s desnim bratom i ključem roditelja',n,p)}
+  n=p}
+ if(!t.root.keys.length){t.root=t.root.ch[0]||null;snap(t,'Korijen je prazan: visina stabla se smanjuje')}}
+function bFind(t,k){snap(t,`Traženje ${k}`);let n=t.root;
+ while(n){const i=kidx(n,k);if(n.keys[i]===k){snap(t,`${k} pronađen`,n);return}snap(t,`${k} nije u ovom čvoru`+(n.ch.length?`, silazimo u dijete ${i+1}`:''),n);n=n.ch[i]}
+ snap(t,`${k} nije u stablu`)}
+
+const OPS={avl:[avlIns,avlDel,bstFind],rb:[rbIns,rbDel,bstFind],splay:[spIns,spDel,spFind],b:[bIns,bDel,bFind]};
+const EX={avl:'10,20,30,40,50,25,5,4,3',rb:'10,20,30,15,25,5,1,7,8',splay:'5,3,8,1,4,7,9,2,6',b:'3,14,7,1,8,5,11,17,13,6,23,12,20,26,4,16,18,24,25,19'};
+
+/* ---------- raspored i crtanje ---------- */
+function lay(tree){const items=[],edges=[],by={};let W=100,Hh=100;if(!tree)return{items,edges,W,H:Hh,by};
+ if(cur.kind!=='b'){let c=0;const walk=(n,d)=>{if(!n)return null;const l=walk(n.l,d+1);const x=34+c++*46;const r=walk(n.r,d+1);const it={id:n.id,x,y:34+d*66,d:n};items.push(it);by[n.id]=it;if(l)edges.push([n.id,l]);if(r)edges.push([n.id,r]);return n.id};walk(tree,0)}
+ else{let c=10;const walk=(n,d)=>{const w=n.keys.length*30+8,kids=n.ch.map(x=>walk(x,d+1));let x;if(!kids.length){x=c+w/2;c+=w+16}else x=(by[kids[0]].x+by[kids[kids.length-1]].x)/2;const it={id:n.id,x,y:30+d*76,w,d:n};items.push(it);by[n.id]=it;kids.forEach((k,i)=>edges.push([n.id,k,i]));return n.id};walk(tree,0)}
+ items.forEach(i=>{W=Math.max(W,i.x+(i.w||0)/2+30);Hh=Math.max(Hh,i.y+40)});return{items,edges,W,H:Hh,by}}
+function draw(L,from,u){const P={};L.items.forEach(i=>{const f=from[i.id];P[i.id]=f?{x:f.x+(i.x-f.x)*u,y:f.y+(i.y-f.y)*u}:{x:i.x,y:i.y}});
+ let s='';const bt=cur.kind==='b';
+ L.edges.forEach(([a,b,i])=>{const A=P[a],B=P[b];const ax=bt?A.x-L.by[a].w/2+4+i*30:A.x,ay=A.y+(bt?14:18),by=B.y-(bt?14:18);s+=`<line class="edge" x1="${ax}" y1="${ay}" x2="${B.x}" y2="${by}"/>`});
+ L.items.forEach(i=>{const p=P[i.id],d=i.d,st=d.hl?'stroke:var(--hl);stroke-width:3.5':'stroke:var(--node-line);stroke-width:1.5';
+  if(bt){const w=i.w;s+=`<g transform="translate(${p.x},${p.y})"><rect x="${-w/2}" y="-14" width="${w}" height="28" rx="4" style="fill:var(--node);${st}"/>`;
+   d.keys.forEach((k,j)=>{const cx=-w/2+4+j*30+15;if(j)s+=`<line class="edge" x1="${cx-15}" y1="-14" x2="${cx-15}" y2="14" stroke-width="1"/>`;s+=`<text x="${cx}" y="5" text-anchor="middle" font-size="13" font-weight="600">${k}</text>`});s+='</g>'}
+  else{const fill=cur.kind==='rb'?(d.c==='R'?'var(--rb-red)':'var(--rb-black)'):'var(--node)',tx=cur.kind==='rb'?'#fff':'var(--ink)';
+   s+=`<g transform="translate(${p.x},${p.y})"><circle r="18" style="fill:${fill};${st}"/><text y="5" text-anchor="middle" font-size="14" font-weight="600" style="fill:${tx}">${d.k}</text>`;
+   if(cur.kind==='avl')s+=`<text x="20" y="-14" font-size="11" style="fill:${Math.abs(d.bf)>1?'var(--rb-red)':'var(--muted)'}">${d.bf>0?'+':''}${d.bf}</text>`;s+='</g>'}});
+ const svg=$('cv');svg.setAttribute('width',L.W);svg.setAttribute('height',L.H);svg.setAttribute('viewBox',`0 0 ${L.W} ${L.H}`);svg.innerHTML=s}
+function show(i,instant){const t=cur;t.idx=i;const f=t.frames[i],L=lay(f?f.tree:null);cancelAnimationFrame(raf);
+ const from=t.pos||{},t0=performance.now(),fin=()=>{t.pos={};L.items.forEach(x=>t.pos[x.id]={x:x.x,y:x.y})};
+ if(instant||matchMedia('(prefers-reduced-motion:reduce)').matches){draw(L,from,1);fin()}
+ else{const st=n=>{let u=Math.min(1,(n-t0)/380);u=u*(2-u);draw(L,from,u);if(u<1)raf=requestAnimationFrame(st);else fin()};raf=requestAnimationFrame(st)}
+ const last=t.frames.length-1;$('cnt').textContent=last>=0?`${i+1}/${last+1}`:'';$('msg').textContent=f?f.msg:(t.root?'':'Prazno stablo. Unesite brojeve i pritisnite Umetni.');
+ $('pv').disabled=i<=0;$('nx').disabled=i>=last;$('en').disabled=i>=last;$('pl').disabled=i>=last}
+function stop(){clearTimeout(timer);timer=0;$('pl').textContent='▶ Pokreni'}
+function play(){if(timer){stop();return}$('pl').textContent='❚❚ Pauza';const go=()=>{if(cur.idx<cur.frames.length-1){show(cur.idx+1);timer=setTimeout(go,1000)}else stop()};timer=setTimeout(go,0)}
+function nums(){return $('inp').value.split(/[\s,;]+/).filter(Boolean).map(Number).filter(n=>Number.isInteger(n)&&Math.abs(n)<10000)}
+function run(op,list){stop();if(!list.length)return;const t=cur;t.frames=[];const f=OPS[curKey][op];
+ (op===2?[list[0]]:list).forEach(k=>f(t,k));$('inp').value='';
+ const m=$('mode').value;if(m==='end')show(t.frames.length-1,true);else{show(0,true);if(m==='anim'&&t.frames.length>1)play()}}
+
+/* ---------- teorija ---------- */
+const TH={
+avl:`<p class="k">Pravila</p><ul><li>Binarno stablo traženja u kojem za svaki čvor vrijedi |BF| ≤ 1, gdje je BF = visina(lijevo) − visina(desno).</li><li>Visina je O(log n), pa su traženje, umetanje i brisanje O(log n).</li><li>Umetanje: umetni kao u BST, idi prema korijenu, prvi neuravnoteženi čvor popravi rotacijom (najviše jedna jednostruka ili dvostruka).</li><li>Brisanje: čvor s dvoje djece zamijeni sljedbenikom (najmanji u desnom podstablu), pa uravnotežuj cijelim putem do korijena (moguće više rotacija).</li></ul>
+<p class="k">Rotacije (z je neuravnoteženi čvor)</p><ul><li><b>LL</b> (BF = +2, lijevo dijete ima BF ≥ 0): desna rotacija oko z.</li><li><b>RR</b> (BF = −2, desno dijete ima BF ≤ 0): lijeva rotacija oko z.</li><li><b>LR</b> (BF = +2, lijevo dijete ima BF &lt; 0): lijeva rotacija oko lijevog djeteta, pa desna oko z.</li><li><b>RL</b> (BF = −2, desno dijete ima BF &gt; 0): desna rotacija oko desnog djeteta, pa lijeva oko z.</li></ul><p>Brojka uz čvor je njegov BF.</p>`,
+rb:`<p class="k">Pravila</p><ul><li>Svaki čvor je crven ili crn. Korijen je crn. Crveni čvor nema crvene djece.</li><li>Svaki put od čvora do praznog lista sadrži isti broj crnih čvorova (crna visina).</li><li>Visina ≤ 2·log₂(n+1), pa su sve operacije O(log n).</li></ul>
+<p class="k">Umetanje (novi čvor je crven; gleda se ujak)</p><ul><li><b>Ujak crven:</b> roditelj i ujak u crno, djed u crveno, nastavi od djeda.</li><li><b>Ujak crn, trokut</b> (čvor i roditelj na suprotnim stranama): rotacija oko roditelja, prelazi u linijski slučaj.</li><li><b>Ujak crn, linija:</b> rotacija oko djeda, roditelj crn, djed crven.</li><li>Na kraju korijen u crno.</li></ul>
+<p class="k">Brisanje (problem nastaje samo kad se briše crn čvor)</p><ul><li>Dvoje djece: zamjena sljedbenikom. Crveni čvor ili crn čvor s crvenim djetetom: dijete postaje crno.</li><li>Inače nastaje "dvostruko crn" čvor; gleda se brat: <b>brat crven</b> → rotacija i zamjena boja; <b>brat crn s crnom djecom</b> → brat u crveno, problem ide gore; <b>bratovo bliže dijete crveno</b> → rotacija oko brata; <b>bratovo dalje dijete crveno</b> → rotacija oko roditelja, gotovo.</li></ul>`,
+splay:`<p class="k">Pravila</p><ul><li>Običan BST bez dodatnih podataka u čvoru (nema boja ni visina). Cilj nije mala visina nego da posljednje korišteni čvor postane korijen.</li><li>Preslagivanje (splay) nakon svake operacije. Pojedina operacija može biti O(n), amortizirano je O(log n).</li><li>Dobro radi kad se često pristupa malom skupu podataka (cache, usmjeravanje prometa).</li></ul>
+<p class="k">Koraci preslagivanja čvora X (roditelj P, djed G)</p><ul><li><b>Zig / zag:</b> P je korijen, jedna rotacija oko P.</li><li><b>Zig-zig / zag-zag:</b> X i P su djeca iste strane: prvo rotacija oko G, pa oko P.</li><li><b>Zig-zag / zag-zig:</b> X i P su djeca suprotnih strana: dvaput rotacija oko X (prvo oko P, pa oko G).</li></ul>
+<p class="k">Operacije</p><ul><li><b>Find:</b> traži kao u BST, pronađeni čvor ide u korijen (ako ga nema, ovdje se preslaguje zadnji posjećeni).</li><li><b>Insert:</b> umetni kao u BST, novi čvor ide u korijen.</li><li><b>Delete:</b> obriši kao u BST (dvoje djece: sljedbenik), roditelj obrisanog čvora ide u korijen.</li></ul>`,
+b:`<p class="k">Pravila (stupanj m = najviše djece)</p><ul><li>Čvor ima najviše m−1 ključeva i m djece. Svaki čvor osim korijena ima najmanje ⌈m/2⌉ djece (⌈m/2⌉−1 ključeva).</li><li>Korijen ima barem dvoje djece, osim ako je ujedno list. Svi listovi su na istoj razini.</li><li>Visina je O(log<sub>m</sub> n).</li></ul>
+<p class="k">Umetanje</p><ul><li>Nađi list i upiši ključ na sortirano mjesto. Ako list nije pun, gotovo.</li><li>Ako je pun, ključ se dodaje pa se čvor dijeli na medijanu u dva čvora; medijan ide u roditelja. Ako je i roditelj pun, postupak se ponavlja prema gore, a nakon dijeljenja korijena visina raste.</li><li>Kod parnog broja ključeva postoje dva medijana; izbor se postavlja gore (kolegij ga mora fiksirati, provjeri u vježbi).</li></ul>
+<p class="k">Brisanje</p><ul><li>Ključ u unutarnjem čvoru zamijeni se prethodnikom (najveći u lijevom podstablu) i briše se iz lista.</li><li>Ako list ima više od minimuma, samo se obriše. Inače: <b>posudba od lijevog brata</b> (ako ima višak), inače <b>od desnog brata</b>, preko ključa u roditelju.</li><li>Ako nijedan brat nema višak: <b>spajanje</b> s bratom i ključem iz roditelja; roditelj može potpasti pod minimum pa se popravlja prema gore.</li></ul>`};
+
+/* ---------- UI ---------- */
+function setTab(k){stop();cancelAnimationFrame(raf);curKey=k;cur=T[k];cur.pos=null;
+ document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-selected',b.dataset.k===k));
+ $('bopts').hidden=k!=='b';$('th').innerHTML=TH[k];$('thT').textContent='Teorija: '+KIND[k];
+ if(cur.frames.length)show(cur.frames.length-1,true);else show(0,true)}
+$('tabs').innerHTML=Object.keys(KIND).map(k=>`<button class="tab" role="tab" data-k="${k}">${KIND[k]}</button>`).join('');
+$('tabs').onclick=e=>{if(e.target.dataset.k)setTab(e.target.dataset.k)};
+$('bIns').onclick=()=>run(0,nums());$('bDel').onclick=()=>run(1,nums());$('bFind').onclick=()=>run(2,nums());
+$('inp').onkeydown=e=>{if(e.key==='Enter')run(0,nums())};
+$('bRnd').onclick=()=>{const s=new Set();while(s.size<8)s.add(1+Math.floor(Math.random()*99));$('inp').value=[...s].join(', ');run(0,nums())};
+$('bEx').onclick=()=>{if(curKey==='b')$('bm').value='4';cur.root=null;cur.frames=[];$('inp').value=EX[curKey];run(0,nums())};
+$('bClr').onclick=()=>{stop();cur.root=null;cur.frames=[];cur.pos=null;show(0,true)};
+$('bm').onchange=()=>$('bClr').click();
+$('pv').onclick=()=>{stop();show(cur.idx-1)};$('nx').onclick=()=>{stop();show(cur.idx+1)};$('en').onclick=()=>{stop();show(cur.frames.length-1)};$('pl').onclick=play;
+setTab('avl');$('inp').value='';$('bEx').click();
+</script>
+
+</body></html>
